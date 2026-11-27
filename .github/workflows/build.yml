@@ -1,0 +1,49 @@
+name: Build Hxreborn Patches Bundle
+
+# Manual run only — never on push.
+on:
+  workflow_dispatch:
+
+# The Morphe patches Gradle plugin and morphe-patcher are fetched from
+# GitHub Packages, which refuses anonymous reads — the workflow token
+# needs packages:read (see settings.gradle.kts and the README's
+# "Building" section: Java 21, Android SDK, token with read:packages).
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    name: Build bundle (.mpp)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # The runner image already provides the Android SDK (ANDROID_HOME),
+      # which the bundle build needs for its extension payloads.
+      - name: Build bundle
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x gradlew
+          ./gradlew buildAndroid --no-daemon --stacktrace
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: hxreborn-patches-bundle
+          path: patches/build/libs/*.mpp
+          if-no-files-found: error
+          
